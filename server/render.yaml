@@ -1,0 +1,24 @@
+# Render Blueprint for the CalTrack API.
+# In the Render dashboard: New -> Blueprint -> point at this repo/subfolder.
+# Env vars marked sync:false are set manually in the Render dashboard
+# (never committed) — see DEPLOYMENT.md.
+services:
+  - type: web
+    name: caltrack-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install && npx prisma generate
+    startCommand: npx prisma migrate deploy && npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: USDA_API_KEY
+        sync: false
+      - key: CLIENT_ORIGIN
+        sync: false

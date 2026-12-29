@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String?  @map("password_hash")
+  mode         String   @default("everyday")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  profile    Profile?
+  meals      Meal[]
+  weightLogs WeightLog[]
+
+  @@map("users")
+}
+
+model Profile {
+  userId             Int     @id @map("user_id")
+  age                Int?
+  sex                String?
+  height             Float?
+  weight             Float?
+  goal               String?
+  activityLevel      String? @map("activity_level")
+  dailyCalorieTarget Int?    @map("daily_calorie_target")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+/// Generic foods (USDA-sourced, Phase 5) and curated Indian/regional foods
+/// share this table, distinguished by `source` and `cuisine`.
+model Food {
+  id            Int      @id @default(autoincrement())
+  name          String
+  category      String?
+  cuisine       String?
+  servingSize   Float?   @map("serving_size")
+  servingUnit   String?  @map("serving_unit")
+  calories      Float
+  protein       Float
+  carbohydrates Float
+  fat           Float
+  source        String? // "usda" | "regional" | "custom"
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  mealItems MealItem[]
+
+  @@map("foods")
+}
+
+model Meal {
+  id       Int      @id @default(autoincrement())
+  userId   Int      @map("user_id")
+  date     DateTime @db.Date
+  mealType String   @map("meal_type") // breakfast | lunch | dinner | snacks
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items MealItem[]
+
+  // One meal row per user/day/type — meal-item logging finds-or-creates
+  // against this instead of ever risking duplicate "breakfast" rows.
+  @@unique([userId, date, mealType])
+  @@map("meals")
+}
+
+/// Snapshots food_name/macros/serving unit at log time so a meal's history
+/// stays accurate even if the referenced food is later edited or removed.
+model MealItem {
+  id            Int     @id @default(autoincrement())
+  mealId        Int     @map("meal_id")
+  foodId        Int?    @map("food_id")
+  foodName      String  @map("food_name")
+  servingUnit   String? @map("serving_unit")
+  quantity      Float
+  calories      Float
+  protein       Float
+  carbohydrates Float
+  fat           Float
+
+  meal Meal  @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  food Food? @relation(fields: [foodId], references: [id], onDelete: SetNull)
+
+  @@map("meal_items")
+}
+
+model WeightLog {
+  id     Int      @id @default(autoincrement())
+  userId Int      @map("user_id")
+  date   DateTime @db.Date
+  weight Float
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("weight_logs")
+}
